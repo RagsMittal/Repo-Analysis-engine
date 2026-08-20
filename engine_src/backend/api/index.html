@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Core Repository Analysis Engine Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Mermaid.js for Dependency Graph rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+    </script>
+    <style>
+        :root {
+            --bg-color: #0d0e15;
+            --card-bg: rgba(22, 24, 38, 0.7);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --accent-color: #7c4dff;
+            --accent-gradient: linear-gradient(135deg, #7c4dff 0%, #18ffff 100%);
+            --text-main: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --error-color: #ef4444;
+            --code-bg: #1e1e2e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Outfit', sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            min-height: 100vh;
+        }
+
+        header {
+            max-width: 1200px;
+            margin: 0 auto 2.5rem auto;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Glassmorphism Card style */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.8rem;
+            backdrop-filter: blur(12px);
+            margin-bottom: 2rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        .input-group {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 0.8rem 1.2rem;
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 10px rgba(124, 77, 255, 0.3);
+        }
+
+        button {
+            background: var(--accent-gradient);
+            border: none;
+            border-radius: 8px;
+            padding: 0.8rem 1.8rem;
+            color: white;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            opacity: 0.9;
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .loader {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Dashboard grid layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 2rem;
+            display: none;
+        }
+
+        @media (max-width: 900px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .stat-box {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 1.2rem;
+            text-align: center;
+        }
+
+        .stat-val {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--accent-color);
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stat-lbl {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-top: 0.2rem;
+        }
+
+        /* Language progress bars */
+        .lang-list {
+            margin-top: 1.2rem;
+        }
+
+        .lang-item {
+            margin-bottom: 0.8rem;
+        }
+
+        .lang-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.95rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .lang-bar-bg {
+            background: rgba(255, 255, 255, 0.05);
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .lang-bar-fill {
+            background: var(--accent-gradient);
+            height: 100%;
+            border-radius: 4px;
+        }
+
+        .badge-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.8rem;
+        }
+
+        .badge {
+            background: rgba(124, 77, 255, 0.15);
+            border: 1px solid rgba(124, 77, 255, 0.3);
+            color: #b388ff;
+            border-radius: 20px;
+            padding: 0.3rem 0.8rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .badge.green {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: #a7f3d0;
+        }
+
+        .badge.blue {
+            background: rgba(24, 255, 255, 0.1);
+            border: 1px solid rgba(24, 255, 255, 0.3);
+            color: #84ffff;
+        }
+
+        /* Tabs styling */
+        .tabs-header {
+            display: flex;
+            border-bottom: 1px solid var(--card-border);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.8rem 1.2rem;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 1rem;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            transform: none;
+            opacity: 1;
+        }
+
+        .tab-btn.active {
+            color: var(--text-main);
+            border-bottom-color: var(--accent-color);
+            background: none;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Data table/lists styling */
+        .data-table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            margin-top: 0.5rem;
+        }
+
+        th {
+            border-bottom: 1px solid var(--card-border);
+            padding: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        td {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            padding: 1rem 0.8rem;
+            font-size: 0.95rem;
+        }
+
+        .method-badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .method-badge.GET { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+        .method-badge.POST { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+        .method-badge.PUT { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+        .method-badge.DELETE { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+        .list-card {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .list-card-title {
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 0.5rem;
+            font-size: 1.1rem;
+        }
+
+        .list-card-details {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        pre {
+            background: var(--code-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 1.2rem;
+            overflow-x: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            max-height: 400px;
+        }
+
+        /* Alert notifications */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--card-bg);
+            border: 1px solid var(--error-color);
+            padding: 1rem 1.8rem;
+            border-radius: 8px;
+            backdrop-filter: blur(12px);
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .sub-tab-container {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .sub-tab-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 0.4rem 1rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .sub-tab-btn.active {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        .tree-node {
+            margin-left: 1.2rem;
+            border-left: 1px solid var(--card-border);
+            padding-left: 0.8rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Repository Analysis Engine</h1>
+        <p>Analyze local filesystems or clone GitHub repositories directly to extract architectural context, graphs, and prompt packages.</p>
+    </header>
+
+    <main>
+        <!-- Paste Bar -->
+        <div class="card">
+            <h3>Enter Repository Location</h3>
+            <div class="input-group">
+                <input type="text" id="repo-path" placeholder="e.g. C:/my-projects/fastapi-app   OR   https://github.com/fastapi/fastapi">
+                <button id="analyze-btn">
+                    <span class="loader" id="btn-loader"></span>
+                    <span id="btn-text">Analyze</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Dashboard Details -->
+        <div class="dashboard-grid" id="dashboard">
+            <!-- Left Side: Detailed tabs info -->
+            <div class="card">
+                <div class="tabs-header">
+                    <button class="tab-btn active" data-tab="tab-endpoints">API Routes</button>
+                    <button class="tab-btn" data-tab="tab-models">DB Models</button>
+                    <button class="tab-btn" data-tab="tab-dependencies">Dependency Graph</button>
+                    <button class="tab-btn" data-tab="tab-kg">Knowledge Graph</button>
+                    <button class="tab-btn" data-tab="tab-prompts">Prompt Packages</button>
+                </div>
+
+                <!-- API Routes Tab -->
+                <div class="tab-content active" id="tab-endpoints">
+                    <h3>API Routes Detected</h3>
+                    <div class="data-table-container">
+                        <table id="endpoints-table">
+                            <thead>
+                                <tr>
+                                    <th>Method</th>
+                                    <th>Route</th>
+                                    <th>Handler</th>
+                                    <th>Params</th>
+                                    <th>Source File</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Loaded dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- DB Models Tab -->
+                <div class="tab-content" id="tab-models">
+                    <h3>Database Models & ORM Schema</h3>
+                    <div id="models-list">
+                        <!-- Loaded dynamically -->
+                    </div>
+                </div>
+
+                <!-- Dependency Graph Tab -->
+                <div class="tab-content" id="tab-dependencies">
+                    <h3>Dependency Graph Visualization</h3>
+                    <div class="sub-tab-container">
+                        <button class="sub-tab-btn active" data-graph="mermaid">Mermaid Diagram</button>
+                        <button class="sub-tab-btn" data-graph="dot">Graphviz DOT</button>
+                        <button class="sub-tab-btn" data-graph="adj">Adjacency List</button>
+                    </div>
+                    <div id="graph-content-container">
+                        <div id="mermaid-container" style="background: rgba(0,0,0,0.2); padding: 1rem; border-radius: 8px; overflow-x: auto;">
+                            <!-- Mermaid live render -->
+                        </div>
+                        <pre id="raw-graph-pre" style="display: none;"></pre>
+                    </div>
+                </div>
+
+                <!-- Knowledge Graph Tab -->
+                <div class="tab-content" id="tab-kg">
+                    <h3>Knowledge Graph Semantic Elements</h3>
+                    <div class="sub-tab-container">
+                        <button class="sub-tab-btn active" data-kg-part="nodes">Nodes</button>
+                        <button class="sub-tab-btn" data-kg-part="edges">Edges</button>
+                    </div>
+                    <div class="data-table-container">
+                        <table id="kg-table">
+                            <thead>
+                                <tr id="kg-table-header">
+                                    <th>ID</th>
+                                    <th>Label</th>
+                                    <th>Type</th>
+                                    <th>Properties</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Loaded dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Prompt Packages Tab -->
+                <div class="tab-content" id="tab-prompts">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+                        <h3>Downstream LLM Context Packages</h3>
+                        <button id="copy-prompt-btn" style="padding: 0.4rem 1.2rem; font-size: 0.85rem; background: var(--accent-gradient); border-radius: 20px;">Copy Context</button>
+                    </div>
+                    <div class="sub-tab-container">
+                        <button class="sub-tab-btn active" data-prompt-type="readme">README Context</button>
+                        <button class="sub-tab-btn" data-prompt-type="architecture">Architecture</button>
+                        <button class="sub-tab-btn" data-prompt-type="folder">Folder Struct</button>
+                        <button class="sub-tab-btn" data-prompt-type="api">API Spec</button>
+                        <button class="sub-tab-btn" data-prompt-type="markdown">LLM Prompt.md</button>
+                    </div>
+                    <pre><code id="prompt-package-json">Select a prompt package tab...</code></pre>
+                </div>
+            </div>
+
+            <!-- Right Side: Metadata / Summary -->
+            <div>
+                <!-- Metadata Card -->
+                <div class="card">
+                    <h3 id="repo-title">Repository Metadata</h3>
+                    <div class="badge-list" id="frameworks-badges">
+                        <!-- Badges -->
+                    </div>
+                    
+                    <div class="lang-list" id="languages-bars">
+                        <!-- Lang list -->
+                    </div>
+
+                    <div style="margin-top: 1.5rem; font-size: 0.9rem; color: var(--text-secondary);">
+                        <p><strong>Package Manager:</strong> <span id="meta-package-manager">None</span></p>
+                        <p><strong>Build System:</strong> <span id="meta-build-system">None</span></p>
+                        <p><strong>Git Branch:</strong> <span id="meta-branch">None</span></p>
+                        <p><strong>Commit Hash:</strong> <span id="meta-commit" style="font-family: monospace; font-size: 0.75rem;">None</span></p>
+                        <button id="gen-wiki-btn" style="margin-top: 1.2rem; width: 100%; font-size: 0.85rem; background: var(--accent-gradient); border-radius: 8px;">Generate Codebase Wiki</button>
+                    </div>
+                </div>
+
+                <!-- Stats Card -->
+                <div class="card">
+                    <h3>Repository Stats</h3>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-val" id="stat-files">0</div>
+                            <div class="stat-lbl">Files</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-val" id="stat-dirs">0</div>
+                            <div class="stat-lbl">Dirs</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-val" id="stat-loc">0</div>
+                            <div class="stat-lbl">Total LOC</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Directory Tree Card -->
+                <div class="card" style="max-height: 400px; overflow-y: auto;">
+                    <h3>Directory Tree</h3>
+                    <div id="directory-tree-view" style="margin-top: 0.8rem;">
+                        <!-- Node elements nested -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Error Toast -->
+    <div class="toast" id="error-toast">
+        <strong>Error:</strong> <span id="error-message">Failed to scan repository</span>
+    </div>
+
+    <script>
+        // DOM Elements
+        const repoPathInput = document.getElementById('repo-path');
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const btnLoader = document.getElementById('btn-loader');
+        const btnText = document.getElementById('btn-text');
+        const dashboard = document.getElementById('dashboard');
+        const errorToast = document.getElementById('error-toast');
+        const errorMessage = document.getElementById('error-message');
+
+        const genWikiBtn = document.getElementById('gen-wiki-btn');
+
+        let currentAnalysisPath = '';
+        let cachedMetadata = null;
+        let cachedAnalysis = null;
+        let cachedKG = null;
+        let cachedDG = null;
+
+        // Add Event Listeners
+        analyzeBtn.addEventListener('click', runAnalysis);
+        setupTabs();
+        setupSubTabs();
+
+        // Wiki Generator handler
+        genWikiBtn.addEventListener('click', () => {
+            if (!currentAnalysisPath) return;
+            const origText = genWikiBtn.textContent;
+            genWikiBtn.textContent = 'Generating Wiki...';
+            genWikiBtn.disabled = true;
+            
+            fetch('/wiki/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: currentAnalysisPath })
+            })
+            .then(res => {
+                if (!res.ok) {
+                    return res.json().then(data => { throw new Error(data.detail || "Wiki generation failed") });
+                }
+                return res.json();
+            })
+            .then(data => {
+                alert(`Success!\nCodebase wiki successfully written to docs/wiki/ inside the repository.\n\nGenerated files:\n${data.generated_files.join('\n')}`);
+            })
+            .catch(err => {
+                showError("Wiki Error: " + err.message);
+            })
+            .finally(() => {
+                genWikiBtn.textContent = origText;
+                genWikiBtn.disabled = false;
+            });
+        });
+
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorToast.style.display = 'block';
+            setTimeout(() => {
+                errorToast.style.display = 'none';
+            }, 6000);
+        }
+
+        function runAnalysis() {
+            const pathVal = repoPathInput.value.trim();
+            if (!pathVal) {
+                showError("Please enter a valid path or GitHub URL.");
+                return;
+            }
+
+            // Set loading state
+            analyzeBtn.disabled = true;
+            btnLoader.style.display = 'block';
+            btnText.textContent = 'Analyzing...';
+            dashboard.style.display = 'none';
+
+            fetch('/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: pathVal })
+            })
+            .then(res => {
+                if (!res.ok) {
+                    return res.json().then(data => { throw new Error(data.detail || "Analysis failed") });
+                }
+                return res.json();
+            })
+            .then(analysisData => {
+                currentAnalysisPath = pathVal;
+                cachedAnalysis = analysisData;
+                // Fetch other data pieces
+                return Promise.all([
+                    fetch(`/scan?path=${encodeURIComponent(pathVal)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: pathVal }) }).then(r => r.json()),
+                    fetch(`/knowledge-graph?path=${encodeURIComponent(pathVal)}`).then(r => r.json()),
+                    fetch(`/dependency-graph?path=${encodeURIComponent(pathVal)}`).then(r => r.json())
+                ]);
+            })
+            .then(([metadata, kg, dg]) => {
+                cachedMetadata = metadata;
+                cachedKG = kg;
+                cachedDG = dg;
+                
+                renderDashboard();
+            })
+            .catch(err => {
+                showError(err.message || "Network error. Make sure backend is running.");
+            })
+            .finally(() => {
+                analyzeBtn.disabled = false;
+                btnLoader.style.display = 'none';
+                btnText.textContent = 'Analyze';
+            });
+        }
+
+        function renderDashboard() {
+            // Display dashboard grid
+            dashboard.style.display = 'grid';
+
+            // 1. Render Metadata & Statistics
+            document.getElementById('repo-title').textContent = cachedMetadata.repo_name;
+            document.getElementById('meta-package-manager').textContent = cachedMetadata.package_manager || 'None';
+            document.getElementById('meta-build-system').textContent = cachedMetadata.build_system || 'None';
+            document.getElementById('meta-branch').textContent = cachedMetadata.git_branch || 'None';
+            document.getElementById('meta-commit').textContent = cachedMetadata.git_commit || 'None';
+
+            document.getElementById('stat-files').textContent = cachedMetadata.stats.total_files;
+            document.getElementById('stat-dirs').textContent = cachedMetadata.stats.total_directories;
+            document.getElementById('stat-loc').textContent = cachedMetadata.stats.total_lines_of_code;
+
+            // Badges
+            const badgeContainer = document.getElementById('frameworks-badges');
+            badgeContainer.innerHTML = '';
+            
+            // Docker badge
+            if (cachedMetadata.dockerized) {
+                badgeContainer.innerHTML += '<span class="badge blue">Dockerized</span>';
+            }
+            // CI/CD badges
+            cachedMetadata.ci_cd.forEach(ci => {
+                badgeContainer.innerHTML += `<span class="badge green">${ci}</span>`;
+            });
+            // Framework badges
+            cachedMetadata.frameworks.forEach(fw => {
+                badgeContainer.innerHTML += `<span class="badge">${fw}</span>`;
+            });
+
+            // Languages
+            const langContainer = document.getElementById('languages-bars');
+            langContainer.innerHTML = '';
+            Object.entries(cachedMetadata.languages).forEach(([lang, percent]) => {
+                langContainer.innerHTML += `
+                    <div class="lang-item">
+                        <div class="lang-header">
+                            <span>${lang}</span>
+                            <span>${percent}%</span>
+                        </div>
+                        <div class="lang-bar-bg">
+                            <div class="lang-bar-fill" style="width: ${percent}%;"></div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Directory Tree View
+            const treeContainer = document.getElementById('directory-tree-view');
+            treeContainer.innerHTML = '';
+            
+            let treeNodesCount = 0;
+            function renderTreeNode(node) {
+                if (treeNodesCount > 150) {
+                    const el = document.createElement('div');
+                    el.classList.add('tree-node');
+                    el.innerHTML = `<span style="color:var(--text-secondary); font-style:italic;">⚠️ Directory tree truncated (too large)...</span>`;
+                    return el;
+                }
+                treeNodesCount++;
+                const el = document.createElement('div');
+                el.classList.add('tree-node');
+                
+                const isDir = node.type === 'directory';
+                el.innerHTML = `${isDir ? '📁' : '📄'} ${node.name} ${!isDir ? `<span style="color:var(--text-secondary); font-size:0.75rem;">(${formatBytes(node.size)})</span>` : ''}`;
+                
+                if (isDir && node.children) {
+                    node.children.forEach(child => {
+                        if (treeNodesCount <= 150) {
+                            el.appendChild(renderTreeNode(child));
+                        } else if (el.lastChild && el.lastChild.textContent.includes("truncated")) {
+                            // Already added
+                        } else {
+                            const truncatedEl = document.createElement('div');
+                            truncatedEl.classList.add('tree-node');
+                            truncatedEl.innerHTML = `<span style="color:var(--text-secondary); font-style:italic;">⚠️ Truncated...</span>`;
+                            el.appendChild(truncatedEl);
+                        }
+                    });
+                }
+                return el;
+            }
+            
+            treeContainer.appendChild(renderTreeNode(cachedMetadata.directory_tree));
+
+            // 2. Render Tab Contents
+            // API Routes
+            const endpointsBody = document.querySelector('#endpoints-table tbody');
+            endpointsBody.innerHTML = '';
+            if (cachedAnalysis.api_routes.length === 0) {
+                endpointsBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-secondary);">No API routes detected.</td></tr>';
+            } else {
+                cachedAnalysis.api_routes.forEach(route => {
+                    const paramsStr = route.parameters.map(p => `${p.name}${p.type_annotation ? `: ${p.type_annotation}` : ''}`).join(', ');
+                    endpointsBody.innerHTML += `
+                        <tr>
+                            <td><span class="method-badge ${route.http_method}">${route.http_method}</span></td>
+                            <td style="font-family:monospace; font-weight:500;">${route.route}</td>
+                            <td>${route.handler}</td>
+                            <td style="font-size:0.85rem; font-family:monospace;">${paramsStr || '-'}</td>
+                            <td style="font-size:0.85rem; color:var(--text-secondary);">${route.file_path}</td>
+                        </tr>
+                    `;
+                });
+            }
+
+            // DB Models
+            const modelsList = document.getElementById('models-list');
+            modelsList.innerHTML = '';
+            
+            const ormName = cachedAnalysis.database.orm || 'No DB Models Detected';
+            modelsList.innerHTML += `<h4>ORM Detected: <span style="color:var(--accent-color);">${ormName}</span></h4><br>`;
+            
+            if (cachedAnalysis.database.models.length === 0) {
+                modelsList.innerHTML += '<p style="color:var(--text-secondary);">No database schemas or models detected.</p>';
+            } else {
+                cachedAnalysis.database.models.forEach(model => {
+                    const fieldsStr = model.fields.map(f => `${f.name} (${f.type})`).join(', ');
+                    const relsStr = model.relationships.map(r => `${r.type} ➔ ${r.target_model}`).join(', ');
+                    modelsList.innerHTML += `
+                        <div class="list-card">
+                            <div class="list-card-title">class ${model.model_name}</div>
+                            <div class="list-card-details">
+                                <p><strong>Fields:</strong> ${fieldsStr || 'None'}</p>
+                                <p style="margin-top:0.4rem;"><strong>Relationships:</strong> ${relsStr || 'None'}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            // Dependency Graph - render Mermaid
+            renderDependencyGraph('mermaid');
+
+            // Knowledge Graph
+            renderKnowledgeGraph('nodes');
+
+            // Prompt Packages
+            loadPromptPackage('readme');
+        }
+
+        function renderDependencyGraph(mode) {
+            const container = document.getElementById('mermaid-container');
+            const rawPre = document.getElementById('raw-graph-pre');
+            
+            if (mode === 'mermaid') {
+                container.style.display = 'block';
+                rawPre.style.display = 'none';
+                
+                const nodesCount = Object.keys(cachedDG.adjacency_list).length;
+                if (nodesCount > 35) {
+                    container.innerHTML = `
+                        <div style="padding: 1.5rem; text-align: center;">
+                            <p style="color: var(--warning-color); font-weight: 500; font-size: 1.1rem; margin-bottom: 0.5rem;">⚠️ Very Large Dependency Graph (${nodesCount} modules)</p>
+                            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.2rem;">
+                                Generating a visual layout for this many nodes will lag or freeze your browser tab.
+                            </p>
+                            <div style="display:flex; justify-content:center; gap:1rem;">
+                                <button id="force-render-graph-btn" style="background:var(--accent-color); font-size:0.9rem; padding:0.6rem 1.2rem;">Render Diagram anyway</button>
+                                <button id="switch-to-adj-btn" style="background:rgba(255,255,255,0.1); font-size:0.9rem; padding:0.6rem 1.2rem; border:1px solid var(--card-border);">Show Adjacency List</button>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('force-render-graph-btn').addEventListener('click', () => {
+                        container.innerHTML = '<div class="mermaid" id="rendered-mermaid-diagram">Rendering...</div>';
+                        setTimeout(() => {
+                            const outputDiv = document.getElementById('rendered-mermaid-diagram');
+                            try {
+                                mermaid.render('diagram-svg', cachedDG.mermaid).then(({ svg }) => {
+                                    outputDiv.innerHTML = svg;
+                                }).catch(err => {
+                                    outputDiv.textContent = "Error rendering diagram: " + err.message;
+                                });
+                            } catch (e) {
+                                outputDiv.textContent = "Failed to render Mermaid diagram. Raw graph:\n\n" + cachedDG.mermaid;
+                            }
+                        }, 50);
+                    });
+                    document.getElementById('switch-to-adj-btn').addEventListener('click', () => {
+                        document.querySelectorAll('[data-graph]').forEach(b => b.classList.remove('active'));
+                        document.querySelector('[data-graph="adj"]').classList.add('active');
+                        renderDependencyGraph('adj');
+                    });
+                    return;
+                }
+                
+                // Clear and render using Mermaid API
+                container.innerHTML = '<div class="mermaid" id="rendered-mermaid-diagram"></div>';
+                const outputDiv = document.getElementById('rendered-mermaid-diagram');
+                
+                try {
+                    mermaid.render('diagram-svg', cachedDG.mermaid).then(({ svg }) => {
+                        outputDiv.innerHTML = svg;
+                    });
+                } catch (e) {
+                    outputDiv.textContent = "Failed to render Mermaid diagram. Raw graph:\n\n" + cachedDG.mermaid;
+                }
+            } else if (mode === 'dot') {
+                container.style.display = 'none';
+                rawPre.style.display = 'block';
+                rawPre.textContent = cachedDG.graphviz;
+            } else {
+                container.style.display = 'none';
+                rawPre.style.display = 'block';
+                rawPre.textContent = JSON.stringify(cachedDG.adjacency_list, null, 2);
+            }
+        }
+
+        function renderKnowledgeGraph(part) {
+            const header = document.getElementById('kg-table-header');
+            const body = document.querySelector('#kg-table tbody');
+            body.innerHTML = '';
+
+            const list = part === 'nodes' ? cachedKG.nodes : cachedKG.edges;
+            const limit = 100;
+            const items = list.slice(0, limit);
+            const total = list.length;
+            
+            const subtitleEl = document.getElementById('kg-subtitle') || document.createElement('p');
+            subtitleEl.id = 'kg-subtitle';
+            subtitleEl.style.fontSize = '0.9rem';
+            subtitleEl.style.color = 'var(--text-secondary)';
+            subtitleEl.style.marginBottom = '0.5rem';
+            subtitleEl.innerHTML = `Showing first ${items.length} of ${total} ${part}.`;
+            
+            const parent = document.getElementById('tab-kg');
+            const heading = parent.querySelector('h3');
+            heading.parentNode.insertBefore(subtitleEl, heading.nextSibling);
+
+            if (part === 'nodes') {
+                header.innerHTML = '<th>ID</th><th>Label</th><th>Type</th><th>Properties</th>';
+                items.forEach(node => {
+                    body.innerHTML += `
+                        <tr>
+                            <td style="font-family:monospace; font-size:0.85rem;">${node.id}</td>
+                            <td><strong>${node.label}</strong></td>
+                            <td><span class="badge">${node.type}</span></td>
+                            <td style="font-family:monospace; font-size:0.8rem; max-width:400px; overflow:hidden; text-overflow:ellipsis;">${JSON.stringify(node.properties)}</td>
+                        </tr>
+                    `;
+                });
+            } else {
+                header.innerHTML = '<th>Source ID</th><th>Target ID</th><th>Edge Type</th><th>Properties</th>';
+                items.forEach(edge => {
+                    body.innerHTML += `
+                        <tr>
+                            <td style="font-family:monospace; font-size:0.85rem;">${edge.source}</td>
+                            <td style="font-family:monospace; font-size:0.85rem;">${edge.target}</td>
+                            <td><span class="badge green">${edge.type}</span></td>
+                            <td style="font-family:monospace; font-size:0.8rem;">${JSON.stringify(edge.properties)}</td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        function loadPromptPackage(type) {
+            const codeEl = document.getElementById('prompt-package-json');
+            codeEl.textContent = 'Generating prompt package...';
+            
+            fetch(`/prompt/${type}?path=${encodeURIComponent(currentAnalysisPath)}`)
+            .then(res => res.json())
+            .then(pkg => {
+                if (type === 'markdown') {
+                    codeEl.textContent = pkg.content.markdown;
+                } else {
+                    codeEl.textContent = JSON.stringify(pkg.content, null, 2);
+                }
+            })
+            .catch(err => {
+                codeEl.textContent = 'Error loading prompt package: ' + err.message;
+            });
+        }
+
+        // Copy button setup
+        document.getElementById('copy-prompt-btn').addEventListener('click', () => {
+            const text = document.getElementById('prompt-package-json').textContent;
+            if (text === 'Select a prompt package tab...' || text === 'Generating prompt package...') {
+                return;
+            }
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.getElementById('copy-prompt-btn');
+                const orig = btn.textContent;
+                btn.textContent = 'Copied!';
+                btn.style.opacity = '0.8';
+                setTimeout(() => {
+                    btn.textContent = orig;
+                    btn.style.opacity = '1';
+                }, 2000);
+            }).catch(err => {
+                alert("Failed to copy text: " + err);
+            });
+        });
+
+        // Tabs setup
+        function setupTabs() {
+            const tabs = document.querySelectorAll('.tab-btn');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // Remove active from all tabs
+                    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+                    
+                    // Add active to selected
+                    tab.classList.add('active');
+                    const target = tab.getAttribute('data-tab');
+                    document.getElementById(target).classList.add('active');
+                });
+            });
+        }
+
+        // Subtabs setup
+        function setupSubTabs() {
+            // Graph subtabs
+            document.querySelectorAll('[data-graph]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('[data-graph]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderDependencyGraph(btn.getAttribute('data-graph'));
+                });
+            });
+
+            // KG subtabs
+            document.querySelectorAll('[data-kg-part]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('[data-kg-part]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderKnowledgeGraph(btn.getAttribute('data-kg-part'));
+                });
+            });
+
+            // Prompt subtabs
+            document.querySelectorAll('[data-prompt-type]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('[data-prompt-type]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    loadPromptPackage(btn.getAttribute('data-prompt-type'));
+                });
+            });
+        }
+
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>
